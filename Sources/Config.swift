@@ -18,6 +18,9 @@ enum Config {
         ("Hacker News", "https://hnrss.org/frontpage"),
     ]
 
+    // Calendars to show, by name as they appear in the Calendar app, e.g. ["Home", "Work"]. Empty shows all of them.
+    static let calendars: [String] = []
+
     // Name of the shortcut that lists your reminders (see README).
     static let remindersShortcut = "Dashboard Reminders"
 

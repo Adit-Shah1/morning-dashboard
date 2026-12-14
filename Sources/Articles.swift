@@ -28,8 +28,9 @@ extension Store {
 
     func pageURL(_ h: Headline) -> String { "http://\(Config.pageHost):\(Config.pagePort)/a/\(pageID(h))" }
 
-    /// The phone hits /a/<pageID>.
+    /// The phone hits / for the news list and /a/<pageID> for an article.
     func page(for path: String) -> String? {
+        if path == "/" { return indexPage(briefing: briefing, sections: [("Headlines", headlines), ("Tech", tech)]) }
         guard path.hasPrefix("/a/"), let h = known[String(path.dropFirst(3))] else { return nil }
         startOutline(h)
         return articlePage(h, outlines[h.id] ?? .loading)
@@ -110,9 +111,29 @@ func articlePage(_ h: Headline, _ state: Outline.State) -> String {
     let date = h.date.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
     // Only http(s) links, so a feed can't smuggle in a javascript: URL.
     let link = h.link.hasPrefix("http") ? #"<a class=btn href="\#(e(h.link))">Read the full article at \#(e(h.source)) →</a>"# : ""
-    return """
+    return htmlPage(h.title, refresh: state == .loading, """
+    <a class=back href="/">← All news</a>
+    <div class=src>\(e(h.source))\(e(date))</div><h1>\(e(h.title))</h1>\(body)\(link)
+    <p class=ai>Outline written by Gemini from the article. It can make mistakes.</p>
+    """)
+}
+
+func indexPage(briefing: [String], sections: [(String, [Headline])]) -> String {
+    let e = htmlEscape
+    let brief = briefing.isEmpty ? "" : "<h2>Briefing</h2><ul>\(briefing.map { "<li>\(e($0))</li>" }.joined())</ul>"
+    let lists = sections.filter { !$0.1.isEmpty }.map { name, hs in
+        "<h2>\(e(name))</h2><ul class=news>" + hs.map { h in
+            let date = h.date.map { " · " + $0.formatted(.relative(presentation: .named)) } ?? ""
+            return #"<li><a href="/a/\#(pageID(h))">\#(e(h.title))<small>\#(e(h.source + date))</small></a></li>"#
+        }.joined() + "</ul>"
+    }.joined()
+    return htmlPage("Morning news", "<h1>Morning news</h1>\(brief)\(lists.isEmpty ? "<p class=muted>No news yet.</p>" : lists)")
+}
+
+func htmlPage(_ title: String, refresh: Bool = false, _ body: String) -> String {
+    """
     <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-    \(state == .loading ? #"<meta http-equiv=refresh content=3>"# : "")<title>\(e(h.title))</title><style>
+    \(refresh ? #"<meta http-equiv=refresh content=3>"# : "")<title>\(htmlEscape(title))</title><style>
     :root{color-scheme:light dark;--bg:#fff;--fg:#111827;--muted:#6b7280;--accent:#0891b2}
     @media (prefers-color-scheme:dark){:root{--bg:#0d0f14;--fg:#f3f4f6;--muted:#9ca3af;--accent:#22d3ee}}
     body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 -apple-system,system-ui,sans-serif}
@@ -123,10 +144,11 @@ func articlePage(_ h: Headline, _ state: Outline.State) -> String {
     .lead{font-size:19px}.muted{color:var(--muted)}ul{padding-left:20px}li{margin:8px 0}
     .btn{display:block;text-align:center;margin-top:32px;padding:14px;border-radius:12px;background:var(--accent);color:#000;font-weight:600;text-decoration:none}
     .ai{margin-top:16px;font-size:13px;color:var(--muted)}
-    </style></head><body><main>
-    <div class=src>\(e(h.source))\(e(date))</div><h1>\(e(h.title))</h1>\(body)\(link)
-    <p class=ai>Outline written by Gemini from the article. It can make mistakes.</p>
-    </main></body></html>
+    .back{color:var(--accent);text-decoration:none;font-size:15px}
+    .news{list-style:none;padding:0;margin:0}.news li{margin:0}
+    .news a{display:block;padding:12px 0;border-bottom:1px solid #8884;color:inherit;text-decoration:none}
+    .news small{display:block;margin-top:2px;color:var(--muted);font-size:13px}
+    </style></head><body><main>\(body)</main></body></html>
     """
 }
 
@@ -251,6 +273,8 @@ func articleSelfTest() {
     precondition(pageID(h) == pageID(h) && !pageID(h).isEmpty)
     let page = articlePage(h, .done(Outline(summary: "S", points: ["P"], whyItMatters: "W")))
     precondition(!page.contains("<script>alert") && !page.contains("javascript:") && page.contains("<li>P</li>"), "page escaping")
+    let index = indexPage(briefing: ["B"], sections: [("News", [h]), ("Empty", [])])
+    precondition(!index.contains("<script>alert") && index.contains(#"href="/a/\#(pageID(h))""#) && !index.contains("Empty"), "index")
     let d = JSONDecoder()
     d.keyDecodingStrategy = .convertFromSnakeCase
     let o = try? d.decode(Outline.self, from: Data(#"{"summary":"s","points":["a"],"why_it_matters":"w"}"#.utf8))

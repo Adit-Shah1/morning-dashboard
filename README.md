@@ -31,6 +31,7 @@ All settings are in [`Sources/Config.swift`](Sources/Config.swift). Edit, then r
 | `latitude`, `longitude` | Weather location. Defaults to Melbourne. |
 | `temperatureUnit` | `"celsius"` or `"fahrenheit"` |
 | `headlineFeeds`, `techFeeds` | The two news columns. Any RSS or Atom feed. |
+| `calendars` | Which calendars to show, by name, e.g. `["Home", "Work"]`. Empty shows all. If none match, the dashboard lists your calendar names. |
 | `remindersShortcut` | Name of the shortcut below |
 | `pageHost` | Address the QR codes point to (see [Reading on your phone](#reading-on-your-phone)) |
 
@@ -68,7 +69,9 @@ Without a key the briefing panel is hidden and headlines open with just the feed
 
 ## Reading on your phone
 
-Tapping a headline shows a QR code. It points at a small web server inside the app (port 8765), which serves only those article outlines and is reachable by anyone on your network while the dashboard is open.
+Tapping a headline shows a QR code. It points at a small web server inside the app (port 8765), which serves only the news and article outlines and is reachable by anyone on your network while the dashboard is open.
+
+You can also skip the QR code: open `http://YOUR-MAC.local:8765` on your phone for the briefing and every headline, and tap one for its outline. Add it to your home screen to keep it one tap away.
 
 By default the QR code uses your Mac's `.local` name, so your phone needs to be on the same Wi-Fi. To read away from home, put both devices on [Tailscale](https://tailscale.com) and set `pageHost` to your Mac's Tailscale IP.
 

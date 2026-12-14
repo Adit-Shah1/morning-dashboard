@@ -95,7 +95,14 @@ final class Store {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
         let start = Calendar.current.startOfDay(for: .now)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
-        let pred = eventStore.predicateForEvents(withStart: start, end: end, calendars: nil)
+        let all = eventStore.calendars(for: .event)
+        let chosen = Config.calendars.isEmpty ? nil : all.filter { Config.calendars.contains($0.title) }
+        guard chosen?.isEmpty != true else {
+            events = []
+            calendarNote = "No calendar matches Config.calendars. Yours: " + Set(all.map(\.title)).sorted().joined(separator: ", ")
+            return
+        }
+        let pred = eventStore.predicateForEvents(withStart: start, end: end, calendars: chosen)
         events = eventStore.events(matching: pred)
             .sorted { $0.startDate < $1.startDate }
             .map { CalEvent(id: $0.calendarItemIdentifier + $0.startDate.description, title: $0.title ?? "",
